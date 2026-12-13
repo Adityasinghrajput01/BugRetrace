@@ -85,8 +85,18 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), before)
         self.assertIn("::warning file=orders.py,line=4", output.getvalue())
         self.assertNotIn("::error::", output.getvalue())
+        self.assertNotIn("Mock a failed insert", output.getvalue())
         self.assertEqual(summary.read_text().count("Mock a failed insert"), 1)
         self.assertIn("1 unsupported", summary.read_text())
+
+    def test_speculative_claim(self):
+        for msg in (
+            "The server is not defined",
+            "The --base flag is missing",
+            "The timeout may not be enough",
+        ):
+            item = dict(source="pass", failure=msg, suggestion="increase", test="retry")
+            self.assertIsNone(ai.validate(item, ["pass"], {1}))
 
     def test_ambiguous_or_unchanged(self):
         item = dict(source="pass", failure="x", suggestion="y", test="z")
