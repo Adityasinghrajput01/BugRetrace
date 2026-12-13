@@ -2,7 +2,20 @@
 
 Python CLI for finding behavior mismatches between a requirements document and Python functions. Run small checks offline, ask a local model to infer examples, and review edits before changing files. Start with [the interview walkthrough](RECRUITER.md) for the architecture, design decisions and demo.
 
-## Run this Windows checkout
+## Install from GitHub
+
+Download the [latest wheel](https://github.com/Adityasinghrajput01/BugRetrace/releases/latest) and install it in a Python 3.10+ environment, or clone this repository and run the following commands from its root.
+
+    python -m pip install .
+    brt debug examples
+
+The demo intentionally fails. For the AI workflow, install Ollama separately, start it, and run the following commands.
+
+    ollama pull all-minilm
+    ollama pull qwen2.5-coder:0.5b
+    brt agent examples/pricing.py -r examples/prose.txt --function total --model qwen2.5-coder:0.5b --stream
+
+## Windows checkout with optional portable models
 
 Open PowerShell in the debugger folder. Run the following commands individually. A failed test in the demo is expected.
 
@@ -47,7 +60,7 @@ Export creates a new example file. Test, debug, watch and fix write the latest r
 
 ## Agent options
 
-The included .ai folder contains the Windows Ollama CPU runtime, all-minilm for embeddings and Qwen2.5-Coder 0.5B for generation. The CLI opens a temporary loopback endpoint on demand. No account is needed. For your own Ollama server use --model NAME with all-minilm available on that server. Standard test and debug omit AI unless you set --model.
+The optional .ai folder is excluded from GitHub and the wheel. The original local development copy contains the Windows Ollama CPU runtime, all-minilm for embeddings and Qwen2.5-Coder 0.5B for generation. The CLI opens a temporary loopback endpoint on demand. No account is needed. For your own Ollama server use --model NAME with all-minilm available on that server. Standard test and debug omit AI unless you set --model.
 
 The agent indexes up to 200 non-heading lines of 600 characters each. --top-k selects 1 to 12 nearest requirements, default 5. Only retrieved lines naming the selected function enter the plan. Use test for exhaustive explicit examples. Up to twelve prose lines are processed per run. --temperature controls the final explanation from 0 to 1. Structured test generation stays at zero. --stream prints the model-selected opening as matching fragments arrive. Python fills in the measured examples. Unsupported prose cannot enter the summary.
 
@@ -61,4 +74,4 @@ Exit codes are 0 for passing checks, 1 for findings, and 2 for incomplete checks
 
 ## Development and distribution
 
-Use Python 3.10 or newer. From a clean checkout run python -m pip install ".[pdf]" inside a virtual environment. Run python -m unittest discover -v and brt --version. The wheel includes the Python package and both command entry points. Models, sample projects and the portable runtime stay outside the wheel. For a separate installation configure Ollama with all-minilm and a generation model, then supply its name. The bundled benchmark uses the local Windows setup. The CI workflow runs Python tests on Linux and skips portable model integration tests when the runtime is absent. No public release is implied.
+Use Python 3.10 or newer. From a clean checkout run python -m pip install ".[pdf]" inside a virtual environment. Run python -m unittest discover -v and brt --version. The wheel includes the Python package and both command entry points. Models, sample projects and the portable runtime stay outside the wheel. For a separate installation configure Ollama with all-minilm and a generation model, then supply its name. The bundled benchmark uses the local Windows setup. The CI workflow runs Python tests on Linux and skips portable model integration tests when the runtime is absent. The GitHub release assets contain wheels only.
