@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from . import spec, engine
+from . import spec, engine, languages
 
 IGNORE = {".git",".venv","venv","node_modules","__pycache__","build","dist",".bugretrace","site-packages"}
 TEMPLATE = """# One example per line. Replace these comments with your rules.
@@ -20,8 +20,8 @@ TEMPLATE = """# One example per line. Replace these comments with your rules.
 
 def files(target):
     if target.is_file():
-        if target.suffix != ".py":
-            raise ValueError("Choose a Python file or a project directory")
+        if target.suffix not in languages.EXTENSIONS:
+            raise ValueError("Choose a supported source file or a project directory")
         yield target
         return
     for root, dirs, names in os.walk(target):
@@ -30,7 +30,7 @@ def files(target):
                          and not getattr(Path(root)/d, "is_junction", lambda: False)())
         for name in sorted(names):
             p = Path(root)/name
-            if p.suffix==".py" and not p.is_symlink():
+            if p.suffix in languages.EXTENSIONS and not p.is_symlink():
                 yield p
 
 
@@ -58,6 +58,10 @@ def scan(args, paths, doc, frozen=None):
     for path in paths:
         source = path.read_bytes().decode("utf-8-sig")
         sources[path] = source
+        if path.suffix!=".py":
+            for fn in languages.functions(path,source):
+                funcs.setdefault(fn.name,[]).append((path,fn))
+            continue
         try:
             tree = ast.parse(source)
             compile(tree,str(path),"exec")
@@ -84,14 +88,23 @@ def scan(args, paths, doc, frozen=None):
             continue
         path,fn = entries[0]
         subset = [r for r in rows if r[0]==name]
-        result = trusted_check(path,subset) if args.trusted else engine.check(fn,subset)
+        if args.trusted:
+            runner = trusted_check if path.suffix==".py" else languages.native
+            result = runner(path,subset)
+        elif path.suffix!=".py" and any(type(x) not in (int,float) for row in subset for x in row[1]):
+            result = [dict(name=n,args=a,expected=w,actual="Use --trusted for non-numeric arguments",status="blocked",lines=[]) for n,a,w in subset]
+        else:
+            result = engine.check(fn,subset)
         tests.extend(dict(r,file=str(path)) for r in result)
         if not args.trusted and any(r["status"]=="fail" for r in result):
-            patch = engine.repair(sources[path],fn,subset,result,args.model)
+            if path.suffix==".py":
+                patch = engine.repair(sources[path],fn,subset,result,args.model)
+            else:
+                patch = languages.repair(path,sources[path],fn,subset,result,engine.check)
             if patch:
                 patches.append(dict(patch,file=str(path),function=name))
     report = dict(files=len(paths),functions=len(signatures),tests=tests,issues=issues,
-                  warnings=hints,unresolved=unknown,patches=patches,model=args.model,mode="Python" if args.trusted else "evaluator")
+                  warnings=hints,unresolved=unknown,patches=patches,model=args.model,mode="native" if args.trusted else "evaluator")
     return report,sources,(rows,unknown)
 
 
@@ -109,7 +122,7 @@ def display(report, verbose=False):
             continue
         call = t["name"]+"("+", ".join(map(repr,t["args"]))+")"
         print(f"  {t['status'].upper()}  {call}  expected {t['expected']!r}, got {t['actual']!r}")
-        print(f"        {t['file']}  lines {t['lines']}")
+        print("        "+t["file"]+(f"  lines {t['lines']}" if t["lines"] else ""))
     for p in report["patches"]:
         print(f"\n  Suggested edit at {p['file']}:{p['line']}  /  passed {p['verified']} examples in evaluator")
         print("  - "+p["before"]+"\n  + "+p["after"])
@@ -140,7 +153,8 @@ def apply(report,sources,state):
             i = p["line"]-1
             lines[i] = p["after"]+lines[i][len(p["before"]):]
         updated = "".join(lines)
-        compile(updated,str(path),"exec")
+        if path.suffix==".py":
+            compile(updated,str(path),"exec")
         backup = state/"backups"/(str(time.time_ns())+"-"+path.name+".bak")
         backup.parent.mkdir(parents=True,exist_ok=True)
         backup.write_bytes(original)
@@ -156,7 +170,7 @@ def apply(report,sources,state):
 def analyze(args,target,root,doc,state):
     paths = list(files(target))
     if not paths:
-        raise ValueError("No Python files found")
+        raise ValueError("No supported source files found")
     report,sources,frozen = scan(args,paths,doc)
     applied = False
     if args.command=="fix":
@@ -195,8 +209,8 @@ def analyze(args,target,root,doc,state):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="bugretrace",description="Test Python behavior against documented expectations.")
-    parser.add_argument("--version",action="version",version="BugRetrace 0.1.0")
+    parser = argparse.ArgumentParser(prog="bugretrace",description="Test Python, JavaScript, TypeScript and Java behavior against documented expectations.")
+    parser.add_argument("--version",action="version",version="BugRetrace 0.2.0")
     commands = parser.add_subparsers(dest="command",required=True)
     for name,desc in [("init","Create a requirements template"),("test","Check requirements and syntax"),
                       ("debug","Show execution paths and repairs"),("fix","Review and confirm verified changes"),
@@ -205,10 +219,10 @@ def main():
         p.add_argument("path",nargs="?",default=".")
         if name not in ("init","explain"):
             p.add_argument("-r","--requirements",type=Path)
-            p.add_argument("--model",help="Local Ollama model for prose and additional fixes")
+            p.add_argument("--model",help="Use local for the bundled model or an Ollama model name")
             if name!="fix":
                 p.add_argument("--json",action="store_true")
-                p.add_argument("--trusted",action="store_true",help="Execute examples in real Python without isolation. Trusted code only.")
+                p.add_argument("--trusted",action="store_true",help="Execute examples in native runtimes without isolation. Trusted code only.")
                 p.add_argument("--suite",action="store_true",help="Execute trusted unittest code locally, without isolation")
             if name in ("test","debug"):
                 p.add_argument("--export",help="Save reusable regression examples to a new file")
@@ -240,7 +254,7 @@ def main():
                                                if (root/("requirements."+x)).is_file()),None)
         if args.command!="watch" or args.once:
             return analyze(args,target,root,document(),state)
-        print("Watching Python files and requirements. Ctrl+C stops.",file=sys.stderr,flush=True)
+        print("Watching source files and requirements. Ctrl+C stops.",file=sys.stderr,flush=True)
         last = None
         while True:
             doc = document()

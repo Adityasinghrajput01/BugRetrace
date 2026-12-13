@@ -122,13 +122,26 @@ def repair(source, fn, rows, results, model):
                 for alt in SWAPS[m.group()]:
                     yield i, old[:m.start()]+alt+old[m.end():]
         if model:
-            reply = ask(model,'Suggest one minimal single-line Python repair. Return JSON '
-                        '{"line":absolute_line_number,"replacement":"full line with indentation"}.',
-                        dict(first_line=fn.lineno,code=ast.get_source_segment(source,fn),tests=results))
-            i,new = reply.get("line"),reply.get("replacement")
-            if isinstance(i,int) and i in touched and isinstance(new,str) and len(new.splitlines())==1:
+            for i in sorted(touched):
                 old = lines[i-1]
-                yield i,new.rstrip()+old[len(old.rstrip("\r\n")):]
+                if not old.lstrip().startswith("return "):
+                    continue
+                reply = ask(model, "Correct the Python return expression to satisfy every example. "
+                            "Return JSON with expression only, without the word return. "
+                            'For example if x+3 gives 8 for x=5 but 9 is expected, output {"expression":"x + 4"}.',
+                            dict(function=ast.get_source_segment(source,fn),examples=rows))
+                value = reply.get("expression")
+                if not isinstance(value,str) or len(value)>250 or len(value.splitlines())!=1:
+                    return
+                try:
+                    node = ast.parse(value.strip().removeprefix("return "),mode="eval")
+                except SyntaxError:
+                    return
+                if any(isinstance(n,(ast.Call,ast.Attribute,ast.Lambda,ast.NamedExpr,ast.comprehension))
+                       for n in ast.walk(node)):
+                    return
+                yield i,old[:old.index("return ")]+"return "+ast.unparse(node)+old[len(old.rstrip("\r\n")):]
+                break
     for attempt,(i,new) in enumerate(candidates()):
         if attempt>=80:
             break

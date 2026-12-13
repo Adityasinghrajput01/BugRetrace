@@ -1,6 +1,6 @@
 # BugRetrace
 
-A terminal tool for reproducing Python defects from written requirements. Includes a local checker, optional Ollama integration and a review step for suggested edits. Python 3.10 or newer. No web account or server required for offline checks.
+A terminal tool for reproducing defects across Python, JavaScript, TypeScript and Java from written requirements. Includes a local checker, optional Ollama integration and a review step for suggested edits. Python 3.10 or newer. No web account or server required for offline checks.
 
 ## Try it on Windows
 
@@ -44,12 +44,21 @@ init preserves existing requirements. Auto-detection checks requirements.md, req
 
 ## Optional local AI
 
+This Windows checkout includes a private copy of the Ollama CPU runtime and Qwen2.5-Coder 0.5B in .ai. The portable files are excluded from Git and the wheel. Use --model local to launch it on loopback during inference. No separate server setup is needed in this folder. Example from the debugger folder
+
+    brt debug samples/cart.js -r samples/prose.txt --model local
+    brt debug samples
+    brt test samples --trusted
+    brt fix samples
+
+The last command changes the samples if you approve. Keep an untouched copy to rerun the demo tests. For prose, specify an exact function name, inputs and expected value per line. Up to 12 prose lines are processed per run with one example per line. Unclear requirements can be misinterpreted. Review inferred expectations before using fixes. Always use explicit cases for critical rules.
+
 With Ollama running and a model installed, replace MODEL_NAME with a name from ollama list.
 
     brt debug . -r product.md --model MODEL_NAME --export proposed.md
     brt fix . -r proposed.md
 
-The model receives unresolved prose and signatures at 127.0.0.1:11434. If operator changes cannot solve a failing example it can also receive the affected function and test results to suggest one replacement line. AI output can be incorrect. Review both expectations and code. Offline checks work without Ollama. A model must support JSON output.
+The model receives unresolved prose and signatures on localhost. Named external models use port 11434. If operator changes cannot solve a failing example it can also receive the affected function and test results to suggest one replacement line. AI output can be incorrect. Review both expectations and code. Offline checks work without Ollama. A model must support JSON output.
 
 ## Execution modes and limits
 
@@ -69,4 +78,11 @@ Only for trusted local projects, these options execute Python on your computer w
 
 Use brt test . --json in CI. Exit 0 means the requested checks passed, 1 means findings, 2 means incomplete checks or command errors. Without examples or a suite, a clean static scan returns 2. Reports are in .bugretrace/report.json under the selected directory or file's parent. Reports and backups can contain private data. Ignore .bugretrace/ in Git and check your sync settings.
 
-Run python -m unittest discover -v from the source folder for the CLI tests. The example bugs are intentional. The project is Python-first. Browser testing, other programming languages, and specialized ML metrics require separate tests.
+Run python -m unittest discover -v from the source folder for the CLI tests. The example bugs are intentional. Browser automation and specialized ML metrics require separate tests.
+
+
+## JavaScript TypeScript and Java
+
+The offline adapter recognizes named functions, simple parenthesized arrow declarations and static Java methods. It checks single-return numeric expressions with addition, subtraction, multiplication and inequalities. This is an approximation. It does not implement native overflow, coercion or a full compiler. Use native verification for real behavior. Unsupported patterns may be missed or blocked.
+
+Use --trusted only on code you trust. JavaScript and TypeScript use Node 24 or newer and require exported functions. TypeScript must use erasable syntax. Java needs a JDK with javac on PATH and a standalone class matching the filename, without a package, with public static methods taking and returning numbers or booleans. Native execution tests the supplied cases without proposing edits. --suite is Python unittest only. For complex projects choose individual files. The bundled AI can extract examples for all four languages. AI return-expression repair is Python only.
