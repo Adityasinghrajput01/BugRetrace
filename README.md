@@ -1,17 +1,18 @@
 # BugRetrace
 
-Python CLI for finding behavior mismatches between a requirements document and Python functions. Run small checks offline, ask a local model to infer examples, and review edits before changing files. Start with [the interview walkthrough](RECRUITER.md) for the architecture, design decisions and demo.
+Python CLI for finding behavior mismatches between a requirements document and Python functions. Run small checks offline, ask a local model to infer examples, and review edits before changing files. Start with [the interview walkthrough](https://github.com/Adityasinghrajput01/BugRetrace/blob/main/RECRUITER.md) for the architecture, design decisions and demo.
 
 ## GitHub checks on every push and pull request
 
-The development branch includes a GitHub setup command. Install from the checkout with `python -m pip install .` or use this checkout's brt.cmd. The published 0.3.0 CLI predates the setup command.
+Install BugRetrace 0.4.0 on Python 3.10 or newer.
 
+    python -m pip install --upgrade bugretrace
     brt github check path/to/project
     brt github init path/to/project
 
 The first command previews the BugRetrace report. The second creates .github/workflows/bugretrace.yml and, for other repositories, .github/bugretrace_check.py and .github/bugretrace_ai.py. Review, commit and push those files. Repeating setup leaves matching files alone and refuses to overwrite different ones.
 
-The Python review job scans Python source, annotates findings with suggested corrections and adds an Actions summary. A separate Ruff step flags undefined names and common mistakes. The deterministic review uses read-only permissions and requires no model or database. In other repositories the generated job installs the pinned 0.3.0 evaluator without dependencies. GitHub runner usage still depends on the account plan.
+The Python review job scans Python source, annotates findings with suggested corrections and adds an Actions summary. A separate Ruff step flags undefined names and common mistakes. The deterministic review uses read-only permissions and requires no model or database. In other repositories the generated job installs the pinned 0.4.0 evaluator without dependencies. GitHub runner usage still depends on the account plan.
 
 Add a root requirements.md with one explicit rule per line, for example `total(12, 3) -> 36`. Use headings for comments. Without this file the review reports static coverage only. Unresolved rules or blocked examples fail the review. The default scanner skips hidden directories, environments and build outputs. No automatic source edits or PR comments are made. Keep running project-specific tests separately. To enforce checks before merging, require Python review in a branch ruleset. This configuration does not change repository protections.
 
@@ -19,7 +20,7 @@ Add a root requirements.md with one explicit rule per line, for example `total(1
 
 A separate GitHub job runs Qwen2.5-Coder 1.5B in Ollama on the runner. It downloads the model and container during the job. This uses runner time and network bandwidth. No paid inference API, token or vector service is required. The model receives Python snippets locally on the runner. Unverified model suggestions appear in the job summary. Only detected Python patterns produce inline warnings, so avoid committing sensitive source or data.
 
-The reviewer compares the push or pull request base with HEAD. It samples up to five function or method sections in file order, with surrounding function context. Manual and first pushes without a base use tracked files. Large files over 500 KB, deleted lines and syntax-invalid sections can be missed. Import-only changes may be skipped. A separate static check handles syntax. The LLM looks for behavioral issues such as incorrect success responses, state changes after errors, async ordering and cleanup. It must cite a unique changed line. Each accepted suggestion includes a failure scenario, a possible correction and a test idea. A Python AST check independently flags ignored broad exceptions.
+The reviewer compares the push or pull request base with HEAD. Every added or removed line in tracked .py files enters the review, including imports, module-level changes, deleted files and syntax-invalid code. Current and removed lines are reviewed separately with nearby context. Long lines are split across batches. Each batch can produce up to two suggestions. There is no file size or batch count cap. First pushes and manual runs without a base review all tracked Python files. Large changes increase runtime. A failed batch is retried once and persistent failures make the review incomplete. The GitHub job has a six-hour timeout. The LLM looks for behavioral issues such as incorrect success responses, state changes after errors, async ordering and cleanup. It must cite a unique changed line. Each accepted suggestion includes a failure scenario, a possible correction and a test idea. A Python AST check independently flags ignored broad exceptions.
 
 AI suggestions can be wrong. They are advisory, do not modify files and do not fail the job. A runtime or model failure marks the AI job incomplete. Static checks and unit tests remain independent. Existing customized workflows are never overwritten by init. Compare the generated files in a fresh repository when migrating.
 

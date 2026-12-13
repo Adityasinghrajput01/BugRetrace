@@ -67,7 +67,7 @@ class GithubTests(unittest.TestCase):
             configure(self.root)
             configure(self.root)
         workflow = self.root / ".github/workflows/bugretrace.yml"
-        self.assertIn("push, pull_request", workflow.read_text())
+        self.assertIn("pull_request:", workflow.read_text())
         self.assertIn("persist-credentials: false", workflow.read_text())
         self.assertIn("--no-deps", workflow.read_text())
         self.assertTrue((self.root / ".github/bugretrace_check.py").is_file())

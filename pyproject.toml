@@ -4,11 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bugretrace"
-version = "0.4.0.dev0"
+version = "0.4.0"
 description = "Reproduce bugs from examples and verify small repairs"
 requires-python = ">=3.10"
 readme = "README.md"
 dependencies = ["pydantic>=2,<3","langgraph>=1,<2","qdrant-client>=1.14,<2","mcp>=1.10,<2"]
+
+[project.urls]
+Repository = "https://github.com/Adityasinghrajput01/BugRetrace"
+Issues = "https://github.com/Adityasinghrajput01/BugRetrace/issues"
 
 [project.optional-dependencies]
 pdf = ["pypdf>=5"]

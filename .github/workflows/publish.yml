@@ -11,28 +11,15 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    strategy:
-      max-parallel: 1
-      fail-fast: true
-      matrix:
-        include:
-          - version: "0.1.0"
-            sha: 875e9c50b2b9a31d6f0d84486d241771fab1939d2674619622e3f3c6d08a59e1
-          - version: "0.2.0"
-            sha: 10903f8ead415621d0aed05f9a96e1313a44dc1eca265e6f6497209adcd539cb
-          - version: "0.3.0"
-            sha: 1a47b22119504c7d093d5d0db874303d37ec02d787f257b34f373258ad9064c3
     steps:
       - name: Download and verify release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ matrix.version }}
-          SHA: ${{ matrix.sha }}
+          VERSION: "0.4.0"
+          SHA: 529372cf761a06cc71886019a45611b68ce1d825dd48aa4aeb3a1b93229225b5
         run: |
           set -eu
           wheel="bugretrace-$VERSION-py3-none-any.whl"
           gh release download "v$VERSION" -R "$GITHUB_REPOSITORY" --pattern "$wheel" -D dist
           echo "$SHA  dist/$wheel" | sha256sum -c -
       - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          skip-existing: true

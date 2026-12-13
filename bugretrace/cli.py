@@ -281,7 +281,7 @@ def main():
         prog="bugretrace",
         description="Test Python behavior against documented expectations.",
     )
-    parser.add_argument("--version", action="version", version="BugRetrace 0.4.0.dev0")
+    parser.add_argument("--version", action="version", version="BugRetrace 0.4.0")
     commands = parser.add_subparsers(dest="command", required=True)
     github = commands.add_parser("github", help="Configure or run GitHub checks")
     github.add_argument("action", choices=["init", "check", "review"])

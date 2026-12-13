@@ -6,7 +6,11 @@ from pathlib import Path
 from .github_check import run
 
 WORKFLOW = """name: BugRetrace
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -34,7 +38,7 @@ jobs:
 AI_JOB = r"""  ai:
     name: LLM recommendations
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 360
     env:
       REVIEW_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -50,8 +54,8 @@ AI_JOB = r"""  ai:
         run: |
           if [[ -n "$REVIEW_BASE" && ! "$REVIEW_BASE" =~ ^0+$ ]]; then
             if ! git cat-file -e "$REVIEW_BASE^{commit}" 2>/dev/null; then
-              echo "Base unavailable. Reviewing a bounded sample of tracked Python files."
-              echo 'REVIEW_BASE=' >> "$GITHUB_ENV"
+              echo "Base unavailable. Cannot verify complete Python diff."
+              exit 2
             elif git diff --quiet "$REVIEW_BASE" HEAD -- '*.py'; then
               echo "No Python changes." >> "$GITHUB_STEP_SUMMARY"
               echo 'skip=true' >> "$GITHUB_OUTPUT"
@@ -85,7 +89,7 @@ def configure(path):
     own = (root / "bugretrace/github.py").resolve() == Path(__file__).resolve()
     expected = {
         workflow: WORKFLOW.format(
-            package="" if own else " bugretrace==0.3.0",
+            package="" if own else " bugretrace==0.4.0",
             command="python -m bugretrace github check"
             if own
             else "python -I .github/bugretrace_check.py",
