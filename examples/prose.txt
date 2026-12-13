@@ -1,0 +1,4 @@
+The total for a price of 12 and a quantity of 3 should be 36.
+qualifies(amount) is true for amounts of 1000 or more.
+total(5, 0) -> 0
+total(7, 1) -> 7

@@ -1,1 +1,0 @@
-The subtotal for a price of 12 and a count of 3 should be 36.
