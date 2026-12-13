@@ -9,11 +9,24 @@ The development branch includes a GitHub setup command. Install from the checkou
     brt github check path/to/project
     brt github init path/to/project
 
-The first command previews the BugRetrace report. The second creates .github/workflows/bugretrace.yml and, for other repositories, .github/bugretrace_check.py. Review, commit and push those files. Repeating setup leaves matching files alone and refuses to overwrite different ones.
+The first command previews the BugRetrace report. The second creates .github/workflows/bugretrace.yml and, for other repositories, .github/bugretrace_check.py and .github/bugretrace_ai.py. Review, commit and push those files. Repeating setup leaves matching files alone and refuses to overwrite different ones.
 
-The Python review job scans Python source, annotates findings with suggested corrections and adds an Actions summary. A separate Ruff step flags undefined names and common mistakes. The new job uses read-only permissions, no AI API, no embedding model and no vector database. In other repositories the generated job installs the pinned 0.3.0 evaluator without dependencies. GitHub runner usage still depends on the account plan.
+The Python review job scans Python source, annotates findings with suggested corrections and adds an Actions summary. A separate Ruff step flags undefined names and common mistakes. The deterministic review uses read-only permissions and requires no model or database. In other repositories the generated job installs the pinned 0.3.0 evaluator without dependencies. GitHub runner usage still depends on the account plan.
 
 Add a root requirements.md with one explicit rule per line, for example `total(12, 3) -> 36`. Use headings for comments. Without this file the review reports static coverage only. Unresolved rules or blocked examples fail the review. The default scanner skips hidden directories, environments and build outputs. No automatic source edits or PR comments are made. Keep running project-specific tests separately. To enforce checks before merging, require Python review in a branch ruleset. This configuration does not change repository protections.
+
+### LLM recommendations
+
+A separate GitHub job runs Qwen2.5-Coder 1.5B in Ollama on the runner. It downloads the model and container during the job. This uses runner time and network bandwidth. No paid inference API, token or vector service is required. The model receives Python snippets locally on the runner. Review output appears in the job summary and as warning annotations, so avoid committing sensitive source or data.
+
+The reviewer compares the push or pull request base with HEAD. It samples up to five code sections in file order, with surrounding function context. Manual and first pushes without a base use tracked files. Large files over 500 KB, deleted lines and syntax-invalid sections can be missed. Import-only changes may be skipped. A separate static check handles syntax. The LLM looks for behavioral issues such as incorrect success responses, state changes after errors, async ordering and cleanup. It must cite a unique changed line. Each accepted suggestion includes a failure scenario, a possible correction and a test idea. A Python AST check independently flags ignored broad exceptions.
+
+AI suggestions can be wrong. They are advisory, do not modify files and do not fail the job. A runtime or model failure marks the AI job incomplete. Static checks and unit tests remain independent. Existing customized workflows are never overwritten by init. Compare the generated files in a fresh repository when migrating.
+
+    brt github review .
+    brt github review . --base COMMIT_HASH --model qwen2.5-coder:1.5b
+
+Run from the repository root. The first command uses the portable Windows model in this checkout and reads tracked files. The second uses your running Ollama instance with a locally installed model and compares committed changes against a Git hash.
 
 ## Install from GitHub
 

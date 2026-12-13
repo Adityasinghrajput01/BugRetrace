@@ -25,8 +25,9 @@ class GithubTests(unittest.TestCase):
         output = StringIO()
         summary = self.root / "summary.txt"
         with (
-            patch.dict(
-                os.environ,
+            patch.object(
+                os,
+                "environ",
                 {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(summary)},
             ),
             redirect_stdout(output),

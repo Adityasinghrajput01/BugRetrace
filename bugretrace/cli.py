@@ -284,7 +284,7 @@ def main():
     parser.add_argument("--version", action="version", version="BugRetrace 0.4.0.dev0")
     commands = parser.add_subparsers(dest="command", required=True)
     github = commands.add_parser("github", help="Configure or run GitHub checks")
-    github.add_argument("action", choices=["init", "check"])
+    github.add_argument("action", choices=["init", "check", "review"])
     github.add_argument("path", nargs="?", type=Path, default=Path("."))
     agent = commands.add_parser(
         "agent", help="Retrieve project requirements and investigate a Python function"
@@ -296,6 +296,8 @@ def main():
     agent.add_argument("--stream", action="store_true")
     agent.add_argument("--temperature", type=float, default=0.0)
     agent.add_argument("--top-k", type=int, default=5)
+    github.add_argument("--base", help="Commit hash to compare against HEAD")
+    github.add_argument("--model", default="local", help="Ollama model for github review")
     commands.add_parser("evaluate", help="Run the local benchmark")
     commands.add_parser("mcp", help="Serve read-only Python tools over stdio")
     for name, desc in [
