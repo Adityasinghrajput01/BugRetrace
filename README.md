@@ -2,6 +2,19 @@
 
 Python CLI for finding behavior mismatches between a requirements document and Python functions. Run small checks offline, ask a local model to infer examples, and review edits before changing files. Start with [the interview walkthrough](RECRUITER.md) for the architecture, design decisions and demo.
 
+## GitHub checks on every push and pull request
+
+The development branch includes a GitHub setup command. Install from the checkout with `python -m pip install .` or use this checkout's brt.cmd. The published 0.3.0 CLI predates the setup command.
+
+    brt github check path/to/project
+    brt github init path/to/project
+
+The first command previews the BugRetrace report. The second creates .github/workflows/bugretrace.yml and, for other repositories, .github/bugretrace_check.py. Review, commit and push those files. Repeating setup leaves matching files alone and refuses to overwrite different ones.
+
+The Python review job scans Python source, annotates findings with suggested corrections and adds an Actions summary. A separate Ruff step flags undefined names and common mistakes. The new job uses read-only permissions, no AI API, no embedding model and no vector database. In other repositories the generated job installs the pinned 0.3.0 evaluator without dependencies. GitHub runner usage still depends on the account plan.
+
+Add a root requirements.md with one explicit rule per line, for example `total(12, 3) -> 36`. Use headings for comments. Without this file the review reports static coverage only. Unresolved rules or blocked examples fail the review. The default scanner skips hidden directories, environments and build outputs. No automatic source edits or PR comments are made. Keep running project-specific tests separately. To enforce checks before merging, require Python review in a branch ruleset. This configuration does not change repository protections.
+
 ## Install from GitHub
 
 Download the [latest wheel](https://github.com/Adityasinghrajput01/BugRetrace/releases/latest) and install it in a Python 3.10+ environment, or clone this repository and run the following commands from its root.

@@ -281,8 +281,11 @@ def main():
         prog="bugretrace",
         description="Test Python behavior against documented expectations.",
     )
-    parser.add_argument("--version", action="version", version="BugRetrace 0.3.0")
+    parser.add_argument("--version", action="version", version="BugRetrace 0.4.0.dev0")
     commands = parser.add_subparsers(dest="command", required=True)
+    github = commands.add_parser("github", help="Configure or run GitHub checks")
+    github.add_argument("action", choices=["init", "check"])
+    github.add_argument("path", nargs="?", type=Path, default=Path("."))
     agent = commands.add_parser(
         "agent", help="Retrieve project requirements and investigate a Python function"
     )
@@ -332,6 +335,10 @@ def main():
     parser.set_defaults(trusted=False, json=False, suite=False, export=None)
     args = parser.parse_args()
     try:
+        if args.command == "github":
+            from .github import main as github_main
+
+            return github_main(args)
         if args.command == "mcp":
             from .tools import app
 
